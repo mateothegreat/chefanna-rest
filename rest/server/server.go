@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -36,19 +37,27 @@ func StartContext(ctx context.Context, port int) {
 
 	conf.Init()
 
-	if port == 0 {
-		port = conf.Config.Port
+	p, err := strconv.Atoi(os.Getenv("PORT"))
+	if err != nil {
+		multilog.Fatal("server", "invalid port", map[string]interface{}{"error": err.Error()})
+	}
+	if p != 0 {
+		port = p
 	}
 
 	database.Connect(conf.Config.Database.URI)
 
 	if err := rbac.EnsureDefaultRoles(); err != nil {
-		multilog.Fatal("server", "ensure default roles", map[string]interface{}{"error": err.Error()})
+		multilog.Fatal("server", "ensure default roles", map[string]interface{}{
+			"error": err.Error(),
+		})
 	}
 
 	shutdownTracer, err := monitoring.InitTracer()
 	if err != nil {
-		multilog.Warn("server", "init tracer failed", map[string]interface{}{"error": err.Error()})
+		multilog.Warn("server", "init tracer failed", map[string]interface{}{
+			"error": err.Error(),
+		})
 	}
 
 	e := resthttp.NewEcho()
@@ -69,7 +78,8 @@ func StartContext(ctx context.Context, port int) {
 	}
 	database.Disconnect()
 
-	if startErr != nil && !errors.Is(startErr, http.ErrServerClosed) && !errors.Is(startErr, context.Canceled) {
+	if startErr != nil && !errors.Is(startErr, http.ErrServerClosed) &&
+		!errors.Is(startErr, context.Canceled) {
 		multilog.Fatal("server", "server error", map[string]interface{}{"error": startErr.Error()})
 	}
 }
