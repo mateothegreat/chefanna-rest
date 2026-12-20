@@ -1,0 +1,6 @@
+.env.*.yaml
+!.env.*.yaml.example
+rest/.env
+storage/
+bin/
+.build/

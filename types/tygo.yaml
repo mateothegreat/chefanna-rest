@@ -1,0 +1,5 @@
+packages:
+  - path: "github.com/mateothegreat/chefanna-types"
+    output_path: "dist/types.ts"
+    type_mappings:
+      time.Time: "string"

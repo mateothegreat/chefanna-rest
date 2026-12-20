@@ -1,0 +1,708 @@
+rbac:
+  roles:
+    - name: admin
+      permissions:
+        - users.manage
+        - recipes.create
+        - recipes.update
+        - recipes.delete
+        - recipes.publish
+        - courses.create
+        - courses.update
+        - courses.delete
+        - courses.publish
+        - posts.create
+        - posts.update
+        - posts.delete
+        - posts.publish
+    - name: editor
+      permissions:
+        - recipes.create
+        - recipes.update
+        - recipes.delete
+        - recipes.publish
+        - courses.create
+        - courses.update
+        - courses.delete
+        - courses.publish
+        - posts.create
+        - posts.update
+        - posts.delete
+        - posts.publish
+    - name: author
+      permissions:
+        - posts.create
+        - posts.update
+  default_role: author
+  super_role: admin
+  user_admin_permission: users.manage
+
+models:
+  - name: Recipe
+    table: recipes
+    package: recipes
+    fields:
+      - {
+          name: Slug,
+          type: string,
+          db: varchar(255),
+          constraints: [unique, not_null],
+        }
+      - { name: Title, type: string, db: varchar(255), constraints: [not_null] }
+      - { name: Summary, type: string, db: text }
+      - {
+          name: Category,
+          type: RecipeCategory,
+          db: varchar(32),
+          constraints: [index, not_null],
+        }
+      - {
+          name: Difficulty,
+          type: RecipeDifficulty,
+          db: varchar(32),
+          constraints: [index, not_null],
+        }
+      - { name: Tags, type: string, db: varchar(255) } # comma separated, lower case
+      - { name: PrepMinutes, type: int64, db: bigint }
+      - { name: CookMinutes, type: int64, db: bigint }
+      - { name: Servings, type: int64, db: bigint } # base yield; the front end scales from it
+      - { name: Image, type: string, db: varchar(500) } # path under the front end's static/ directory
+      - {
+          name: Status,
+          type: RecipeStatus,
+          db: varchar(32),
+          constraints: [index, not_null],
+        }
+      - { name: Created, type: time.Time, db: timestamptz }
+      - { name: Updated, type: time.Time, db: timestamptz }
+    enums:
+      - { name: RecipeCategory, values: [MAINS, SOUPS, PASTA, SIDES, BREAKFAST, DESSERTS] }
+      - { name: RecipeDifficulty, values: [EASY, MEDIUM, ADVANCED] }
+      - { name: RecipeStatus, values: [DRAFT, PUBLISHED, ARCHIVED] }
+    relations:
+      - {
+          name: Ingredients,
+          kind: has_many,
+          model: Ingredient,
+          foreign_key: RecipeID,
+          constraint: cascade,
+        }
+      - {
+          name: Steps,
+          kind: has_many,
+          model: Step,
+          foreign_key: RecipeID,
+          constraint: cascade,
+        }
+    preloads: [Ingredients, Steps]
+
+  - name: Ingredient
+    table: ingredients
+    package: recipes
+    fields:
+      - {
+          name: RecipeID,
+          type: string,
+          db: varchar(255),
+          constraints: [index, not_null],
+        }
+      - { name: Position, type: int64, db: bigint }
+      - { name: Quantity, type: float64, db: double precision } # 0 means "to taste"; not scaled
+      - { name: Unit, type: string, db: varchar(32) }
+      - { name: Name, type: string, db: varchar(255), constraints: [not_null] }
+      - { name: Note, type: string, db: varchar(255) }
+
+  - name: Step
+    table: steps
+    package: recipes
+    fields:
+      - {
+          name: RecipeID,
+          type: string,
+          db: varchar(255),
+          constraints: [index, not_null],
+        }
+      - { name: Position, type: int64, db: bigint }
+      - { name: Text, type: string, db: text, constraints: [not_null] }
+      - { name: TimerSeconds, type: int64, db: bigint } # 0 means no timer in Cook Mode
+
+  - name: Course
+    table: courses
+    package: academy
+    fields:
+      - {
+          name: Slug,
+          type: string,
+          db: varchar(255),
+          constraints: [unique, not_null],
+        }
+      - { name: Title, type: string, db: varchar(255), constraints: [not_null] }
+      - { name: Summary, type: string, db: text }
+      - {
+          name: Level,
+          type: CourseLevel,
+          db: varchar(32),
+          constraints: [index, not_null],
+        }
+      - { name: Topic, type: string, db: varchar(64), constraints: [index] }
+      - { name: DurationMinutes, type: int64, db: bigint }
+      - { name: Image, type: string, db: varchar(500) }
+      - {
+          name: Status,
+          type: CourseStatus,
+          db: varchar(32),
+          constraints: [index, not_null],
+        }
+      - { name: Created, type: time.Time, db: timestamptz }
+      - { name: Updated, type: time.Time, db: timestamptz }
+    enums:
+      - { name: CourseLevel, values: [BEGINNER, INTERMEDIATE, ADVANCED] }
+      - { name: CourseStatus, values: [DRAFT, PUBLISHED, ARCHIVED] }
+    relations:
+      - {
+          name: Lessons,
+          kind: has_many,
+          model: Lesson,
+          foreign_key: CourseID,
+          constraint: cascade,
+        }
+    preloads: [Lessons]
+
+  - name: Lesson
+    table: lessons
+    package: academy
+    fields:
+      - {
+          name: CourseID,
+          type: string,
+          db: varchar(255),
+          constraints: [index, not_null],
+        }
+      - {
+          name: Slug,
+          type: string,
+          db: varchar(255),
+          constraints: [index, not_null],
+        }
+      - { name: Position, type: int64, db: bigint }
+      - { name: Title, type: string, db: varchar(255), constraints: [not_null] }
+      - { name: Body, type: string, db: text }
+      - { name: Takeaway, type: string, db: text }
+      - { name: Exercise, type: string, db: text } # one checklist item per line
+      - { name: DurationMinutes, type: int64, db: bigint }
+
+  - name: Post
+    table: posts
+    package: blog
+    fields:
+      - {
+          name: Slug,
+          type: string,
+          db: varchar(255),
+          constraints: [unique, not_null],
+        }
+      - { name: Title, type: string, db: varchar(255), constraints: [not_null] }
+      - { name: Excerpt, type: string, db: text }
+      - { name: Body, type: string, db: text }
+      - {
+          name: Category,
+          type: PostCategory,
+          db: varchar(32),
+          constraints: [index, not_null],
+        }
+      - { name: Tags, type: string, db: varchar(255) } # comma separated, lower case
+      - { name: Cover, type: string, db: varchar(500) } # path under the front end's static/ directory
+      - { name: ReadMinutes, type: int64, db: bigint }
+      - { name: Author, type: string, db: varchar(255) } # display name shown with the post
+      - {
+          name: AuthorID,
+          type: string,
+          db: varchar(255),
+          json: hidden,
+          constraints: [index],
+        }
+      - {
+          name: Status,
+          type: PostStatus,
+          db: varchar(32),
+          constraints: [index, not_null],
+        }
+      - { name: Created, type: time.Time, db: timestamptz }
+      - { name: Updated, type: time.Time, db: timestamptz }
+    enums:
+      - {
+          name: PostCategory,
+          values: [TECHNIQUES, INGREDIENTS, "KITCHEN-EQUIPMENT", TROUBLESHOOTING],
+        }
+      - { name: PostStatus, values: [DRAFT, PUBLISHED, ARCHIVED] }
+    owner_field: AuthorID
+
+endpoints:
+  # Recipes
+  - id: recipes-get
+    model: Recipe
+    action: get
+    route: { method: GET, path: "/recipes/:id", permission: none }
+    public: true
+  - id: recipes-search
+    model: Recipe
+    action: search
+    route: { method: GET, path: /recipes, permission: none }
+    public: true
+    search:
+      {
+        columns: [title, summary, slug, category, tags],
+        sort_column: title,
+        default_sort: asc,
+        default_size: 24,
+        max_size: 100,
+      }
+  - id: recipes-create
+    model: Recipe
+    action: create
+    route: { method: POST, path: /recipes, permission: recipes.create }
+    input:
+      - { name: Slug, type: string, json: slug, validate: "required,max=255" }
+      - { name: Title, type: string, json: title, validate: "required,max=255" }
+      - { name: Summary, type: string, json: summary, validate: "max=2000" }
+      - {
+          name: Category,
+          type: RecipeCategory,
+          json: category,
+          validate: "required",
+        }
+      - {
+          name: Difficulty,
+          type: RecipeDifficulty,
+          json: difficulty,
+          validate: "required",
+        }
+      - { name: Tags, type: string, json: tags, validate: "max=255" }
+      - {
+          name: PrepMinutes,
+          type: int64,
+          json: prep_minutes,
+          validate: "min=0",
+        }
+      - {
+          name: CookMinutes,
+          type: int64,
+          json: cook_minutes,
+          validate: "min=0",
+        }
+      - {
+          name: Servings,
+          type: int64,
+          json: servings,
+          validate: "required,min=1",
+        }
+      - { name: Image, type: string, json: image, validate: "max=500" }
+  - id: recipes-update
+    model: Recipe
+    action: update
+    route: { method: PATCH, path: "/recipes/:id", permission: recipes.update }
+    input:
+      - { name: Slug, type: string, json: slug, validate: "omitempty,max=255" }
+      - {
+          name: Title,
+          type: string,
+          json: title,
+          validate: "omitempty,max=255",
+        }
+      - {
+          name: Summary,
+          type: string,
+          json: summary,
+          validate: "omitempty,max=2000",
+        }
+      - {
+          name: Category,
+          type: RecipeCategory,
+          json: category,
+          validate: "omitempty",
+        }
+      - {
+          name: Difficulty,
+          type: RecipeDifficulty,
+          json: difficulty,
+          validate: "omitempty",
+        }
+      - { name: Tags, type: string, json: tags, validate: "omitempty,max=255" }
+      - {
+          name: PrepMinutes,
+          type: int64,
+          json: prep_minutes,
+          validate: "omitempty,min=0",
+        }
+      - {
+          name: CookMinutes,
+          type: int64,
+          json: cook_minutes,
+          validate: "omitempty,min=0",
+        }
+      - {
+          name: Servings,
+          type: int64,
+          json: servings,
+          validate: "omitempty,min=1",
+        }
+      - {
+          name: Image,
+          type: string,
+          json: image,
+          validate: "omitempty,max=500",
+        }
+  - id: recipes-delete
+    model: Recipe
+    action: delete
+    route: { method: DELETE, path: "/recipes/:id", permission: recipes.delete }
+
+  # Ingredients, children of a recipe
+  - id: ingredients-create
+    model: Ingredient
+    action: create
+    route:
+      {
+        method: POST,
+        path: "/recipes/:id/ingredients",
+        permission: recipes.update,
+      }
+    parent: { model: Recipe, foreign_key: RecipeID }
+    input:
+      - { name: Position, type: int64, json: position, validate: "min=0" }
+      - { name: Quantity, type: float64, json: quantity, validate: "min=0" }
+      - { name: Unit, type: string, json: unit, validate: "max=32" }
+      - { name: Name, type: string, json: name, validate: "required,max=255" }
+      - { name: Note, type: string, json: note, validate: "max=255" }
+  - id: ingredients-update
+    model: Ingredient
+    action: update
+    route:
+      { method: PATCH, path: "/ingredients/:id", permission: recipes.update }
+    input:
+      - {
+          name: Position,
+          type: int64,
+          json: position,
+          validate: "omitempty,min=0",
+        }
+      - {
+          name: Quantity,
+          type: float64,
+          json: quantity,
+          validate: "omitempty,min=0",
+        }
+      - { name: Unit, type: string, json: unit, validate: "omitempty,max=32" }
+      - { name: Name, type: string, json: name, validate: "omitempty,max=255" }
+      - { name: Note, type: string, json: note, validate: "omitempty,max=255" }
+  - id: ingredients-delete
+    model: Ingredient
+    action: delete
+    route:
+      { method: DELETE, path: "/ingredients/:id", permission: recipes.update }
+
+  # Steps, children of a recipe
+  - id: steps-create
+    model: Step
+    action: create
+    route:
+      { method: POST, path: "/recipes/:id/steps", permission: recipes.update }
+    parent: { model: Recipe, foreign_key: RecipeID }
+    input:
+      - { name: Position, type: int64, json: position, validate: "min=0" }
+      - { name: Text, type: string, json: text, validate: "required,max=4000" }
+      - {
+          name: TimerSeconds,
+          type: int64,
+          json: timer_seconds,
+          validate: "min=0",
+        }
+  - id: steps-update
+    model: Step
+    action: update
+    route: { method: PATCH, path: "/steps/:id", permission: recipes.update }
+    input:
+      - {
+          name: Position,
+          type: int64,
+          json: position,
+          validate: "omitempty,min=0",
+        }
+      - { name: Text, type: string, json: text, validate: "omitempty,max=4000" }
+      - {
+          name: TimerSeconds,
+          type: int64,
+          json: timer_seconds,
+          validate: "omitempty,min=0",
+        }
+  - id: steps-delete
+    model: Step
+    action: delete
+    route: { method: DELETE, path: "/steps/:id", permission: recipes.update }
+
+  # Courses
+  - id: courses-get
+    model: Course
+    action: get
+    route: { method: GET, path: "/courses/:id", permission: none }
+    public: true
+  - id: courses-search
+    model: Course
+    action: search
+    route: { method: GET, path: /courses, permission: none }
+    public: true
+    search:
+      {
+        columns: [title, summary, slug, level, topic],
+        sort_column: title,
+        default_sort: asc,
+        default_size: 24,
+        max_size: 100,
+      }
+  - id: courses-create
+    model: Course
+    action: create
+    route: { method: POST, path: /courses, permission: courses.create }
+    input:
+      - { name: Slug, type: string, json: slug, validate: "required,max=255" }
+      - { name: Title, type: string, json: title, validate: "required,max=255" }
+      - { name: Summary, type: string, json: summary, validate: "max=2000" }
+      - { name: Level, type: CourseLevel, json: level, validate: "required" }
+      - { name: Topic, type: string, json: topic, validate: "max=64" }
+      - {
+          name: DurationMinutes,
+          type: int64,
+          json: duration_minutes,
+          validate: "min=0",
+        }
+      - { name: Image, type: string, json: image, validate: "max=500" }
+  - id: courses-update
+    model: Course
+    action: update
+    route: { method: PATCH, path: "/courses/:id", permission: courses.update }
+    input:
+      - { name: Slug, type: string, json: slug, validate: "omitempty,max=255" }
+      - {
+          name: Title,
+          type: string,
+          json: title,
+          validate: "omitempty,max=255",
+        }
+      - {
+          name: Summary,
+          type: string,
+          json: summary,
+          validate: "omitempty,max=2000",
+        }
+      - { name: Level, type: CourseLevel, json: level, validate: "omitempty" }
+      - { name: Topic, type: string, json: topic, validate: "omitempty,max=64" }
+      - {
+          name: DurationMinutes,
+          type: int64,
+          json: duration_minutes,
+          validate: "omitempty,min=0",
+        }
+      - {
+          name: Image,
+          type: string,
+          json: image,
+          validate: "omitempty,max=500",
+        }
+  - id: courses-delete
+    model: Course
+    action: delete
+    route: { method: DELETE, path: "/courses/:id", permission: courses.delete }
+
+  # Lessons, children of a course
+  - id: lessons-create
+    model: Lesson
+    action: create
+    route:
+      { method: POST, path: "/courses/:id/lessons", permission: courses.update }
+    parent: { model: Course, foreign_key: CourseID }
+    input:
+      - { name: Slug, type: string, json: slug, validate: "required,max=255" }
+      - { name: Position, type: int64, json: position, validate: "min=0" }
+      - { name: Title, type: string, json: title, validate: "required,max=255" }
+      - { name: Body, type: string, json: body, validate: "max=50000" }
+      - { name: Takeaway, type: string, json: takeaway, validate: "max=2000" }
+      - { name: Exercise, type: string, json: exercise, validate: "max=4000" }
+      - {
+          name: DurationMinutes,
+          type: int64,
+          json: duration_minutes,
+          validate: "min=0",
+        }
+  - id: lessons-update
+    model: Lesson
+    action: update
+    route: { method: PATCH, path: "/lessons/:id", permission: courses.update }
+    input:
+      - { name: Slug, type: string, json: slug, validate: "omitempty,max=255" }
+      - {
+          name: Position,
+          type: int64,
+          json: position,
+          validate: "omitempty,min=0",
+        }
+      - {
+          name: Title,
+          type: string,
+          json: title,
+          validate: "omitempty,max=255",
+        }
+      - {
+          name: Body,
+          type: string,
+          json: body,
+          validate: "omitempty,max=50000",
+        }
+      - {
+          name: Takeaway,
+          type: string,
+          json: takeaway,
+          validate: "omitempty,max=2000",
+        }
+      - {
+          name: Exercise,
+          type: string,
+          json: exercise,
+          validate: "omitempty,max=4000",
+        }
+      - {
+          name: DurationMinutes,
+          type: int64,
+          json: duration_minutes,
+          validate: "omitempty,min=0",
+        }
+  - id: lessons-delete
+    model: Lesson
+    action: delete
+    route: { method: DELETE, path: "/lessons/:id", permission: courses.update }
+
+  # Blog posts
+  - id: posts-get
+    model: Post
+    action: get
+    route: { method: GET, path: "/posts/:id", permission: none }
+    public: true
+  - id: posts-search
+    model: Post
+    action: search
+    route: { method: GET, path: /posts, permission: none }
+    public: true
+    search:
+      {
+        columns: [title, excerpt, body, slug, category, tags],
+        sort_column: created,
+        default_sort: desc,
+        default_size: 12,
+        max_size: 100,
+      }
+  - id: posts-create
+    model: Post
+    action: create
+    route: { method: POST, path: /posts, permission: posts.create }
+    set_owner: true
+    input:
+      - { name: Slug, type: string, json: slug, validate: "required,max=255" }
+      - { name: Title, type: string, json: title, validate: "required,max=255" }
+      - { name: Excerpt, type: string, json: excerpt, validate: "max=2000" }
+      - {
+          name: Body,
+          type: string,
+          json: body,
+          validate: "required,max=100000",
+        }
+      - {
+          name: Category,
+          type: PostCategory,
+          json: category,
+          validate: "required",
+        }
+      - { name: Tags, type: string, json: tags, validate: "max=255" }
+      - { name: Cover, type: string, json: cover, validate: "max=500" }
+      - {
+          name: ReadMinutes,
+          type: int64,
+          json: read_minutes,
+          validate: "min=0",
+        }
+      - { name: Author, type: string, json: author, validate: "max=255" }
+  - id: posts-update
+    model: Post
+    action: update
+    route: { method: PATCH, path: "/posts/:id", permission: posts.update }
+    ownership: { bypass_roles: [editor, admin] }
+    input:
+      - { name: Slug, type: string, json: slug, validate: "omitempty,max=255" }
+      - {
+          name: Title,
+          type: string,
+          json: title,
+          validate: "omitempty,max=255",
+        }
+      - {
+          name: Excerpt,
+          type: string,
+          json: excerpt,
+          validate: "omitempty,max=2000",
+        }
+      - {
+          name: Body,
+          type: string,
+          json: body,
+          validate: "omitempty,max=100000",
+        }
+      - {
+          name: Category,
+          type: PostCategory,
+          json: category,
+          validate: "omitempty",
+        }
+      - { name: Tags, type: string, json: tags, validate: "omitempty,max=255" }
+      - {
+          name: Cover,
+          type: string,
+          json: cover,
+          validate: "omitempty,max=500",
+        }
+      - {
+          name: ReadMinutes,
+          type: int64,
+          json: read_minutes,
+          validate: "omitempty,min=0",
+        }
+      - {
+          name: Author,
+          type: string,
+          json: author,
+          validate: "omitempty,max=255",
+        }
+  - id: posts-delete
+    model: Post
+    action: delete
+    route: { method: DELETE, path: "/posts/:id", permission: posts.delete }
+
+workflows:
+  - model: Recipe
+    field: Status
+    enum: RecipeStatus
+    initial: DRAFT
+    transitions: { DRAFT: [PUBLISHED], PUBLISHED: [DRAFT, ARCHIVED] }
+    route:
+      { method: POST, path: "/recipes/:id/status", permission: recipes.publish }
+  - model: Course
+    field: Status
+    enum: CourseStatus
+    initial: DRAFT
+    transitions: { DRAFT: [PUBLISHED], PUBLISHED: [DRAFT, ARCHIVED] }
+    route:
+      { method: POST, path: "/courses/:id/status", permission: courses.publish }
+  - model: Post
+    field: Status
+    enum: PostStatus
+    initial: DRAFT
+    transitions: { DRAFT: [PUBLISHED], PUBLISHED: [DRAFT, ARCHIVED] }
+    route:
+      { method: POST, path: "/posts/:id/status", permission: posts.publish }

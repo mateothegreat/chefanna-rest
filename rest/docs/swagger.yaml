@@ -1,0 +1,16 @@
+basePath: /
+host: localhost:8888
+info:
+  contact: {}
+  description: 'Content API for ChefAnna.co: recipes, academy courses and lessons,
+    and blog posts.'
+  title: ChefAnna REST API
+  version: "1.0"
+paths: {}
+securityDefinitions:
+  BearerAuth:
+    description: Bearer <token>
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
